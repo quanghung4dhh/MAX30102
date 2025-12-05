@@ -34,7 +34,7 @@ def monitor_max30102_signal(port, baud_rate=115200, window_size=250):
     bandpassFilterRED = RealTimeBandpassFilter(
         lowcut=0.5, highcut=5.0, fs=50, order=3)
     bandpassFilterIR = RealTimeBandpassFilter(
-        lowcut=0.8, highcut=5.0, fs=50, order=3)
+        lowcut=0.5, highcut=5.0, fs=50, order=3)
 
     # 3. Thiết lập khung hình đồ thị
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8))
