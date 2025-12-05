@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 import matplotlib.animation as animation
 from collections import deque
 import time
+from BandPass_filter import RealTimeBandpassFilter
 
 
 def monitor_max30102_signal(port, baud_rate=115200, window_size=250):
@@ -28,6 +29,12 @@ def monitor_max30102_signal(port, baud_rate=115200, window_size=250):
     # 2. Khởi tạo bộ nhớ đệm dữ liệu (Deque)
     red_data = deque([0] * window_size, maxlen=window_size)
     ir_data = deque([0] * window_size, maxlen=window_size)
+
+    # Khởi tạo bộ lọc
+    bandpassFilterRED = RealTimeBandpassFilter(
+        lowcut=0.5, highcut=5.0, fs=50, order=3)
+    bandpassFilterIR = RealTimeBandpassFilter(
+        lowcut=0.8, highcut=5.0, fs=50, order=3)
 
     # 3. Thiết lập khung hình đồ thị
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8))
@@ -62,9 +69,13 @@ def monitor_max30102_signal(port, baud_rate=115200, window_size=250):
                     r_val = float(parts[0])
                     i_val = float(parts[1])
 
+                    # Lọc tín hiệu đã đảo ngược
+                    filtered_red = bandpassFilterRED.filter(-r_val)
+                    filtered_ir = bandpassFilterIR.filter(-i_val)
+
                     # Thêm vào hàng đợi
-                    red_data.append(262143 - r_val) #Đảo ngược tín hiệu RED. 18 bit nên lấy (2^18 - 1) - raw
-                    ir_data.append(262143 - i_val)  #Đảo ngược tín hiệu IR
+                    red_data.append(filtered_red)
+                    ir_data.append(filtered_ir)
 
             except ValueError:
                 continue  # Bỏ qua dòng lỗi format
