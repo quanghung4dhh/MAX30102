@@ -22,13 +22,12 @@ void setup() {
     while (1); // Dừng chương trình nếu lỗi
   }
 
-  Serial.println("Da tim thay MAX30102!");
 
   // Cấu hình các thông số cho cảm biến
-  byte ledBrightness = 60; // Độ sáng LED (0-255). Tăng nếu tín hiệu yếu.
+  byte ledBrightness = 50; // Độ sáng LED (0-255). Tăng nếu tín hiệu yếu.
   byte sampleAverage = 4;  // Lấy trung bình mẫu (1, 2, 4, 8, 16, 32)
   byte ledMode = 2;        // 2 = Red + IR (Chế độ đo SpO2/HR)
-  int sampleRate = 100;    // Tốc độ lấy mẫu (50, 100, 200, 400, 800, 1000, 1600, 3200)
+  int sampleRate = 400;    // Tốc độ lấy mẫu (50, 100, 200, 400, 800, 1000, 1600, 3200)
   int pulseWidth = 411;    // Độ rộng xung (69, 118, 215, 411)
   int adcRange = 4096;     // Dải đo ADC (2048, 4096, 8192, 16384)
 
