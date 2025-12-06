@@ -8,6 +8,13 @@ MAX30105 particleSensor;
 #define I2C_SDA 21
 #define I2C_SCL 22
 
+//Khá hề là việc hai tín hiệu RED và IR của MAX30102 bị đảo ngược
+//Tức là khi đọc RED thì cảm biên lại đọc IR và ngược lại
+//Vì vậy trong Serial sẽ in ra là IR, RED thay vì RED, IR
+//Bug này được giải thích trong github của thư viện SparkFun :)))
+//Link: https://github.com/sparkfun/SparkFun_MAX3010x_Sensor_Library/issues/25
+
+
 void setup() {
   Serial.begin(115200);
   Serial.println("Khoi tao MAX30102...");

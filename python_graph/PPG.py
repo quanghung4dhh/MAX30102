@@ -4,6 +4,7 @@ import matplotlib.animation as animation
 from collections import deque
 import time
 from BandPass_filter import RealTimeBandpassFilter
+from PPG_analyzer import PPGAnalyzer
 
 
 def monitor_max30102_signal(port, baud_rate=115200, window_size=250):
@@ -32,9 +33,16 @@ def monitor_max30102_signal(port, baud_rate=115200, window_size=250):
 
     # Khởi tạo bộ lọc
     bandpassFilterRED = RealTimeBandpassFilter(
-        lowcut=0.5, highcut=7.0, fs=50, order=1)
+        lowcut=0.5, highcut=7.0, fs=50, order=2)
     bandpassFilterIR = RealTimeBandpassFilter(
-        lowcut=0.5, highcut=7.0, fs=50, order=1)
+        lowcut=0.5, highcut=7.0, fs=50, order=2)
+
+    # Khởi tạo bộ tính toán BPM và SpO2
+    analyzer = PPGAnalyzer(fs=50, spo2_cal_coeffs=(110, 25))
+
+    # Khởi tạo deque để chứa dữ liệu thô
+    raw_red_data = deque([0] * window_size, maxlen=window_size)
+    raw_ir_data = deque([0] * window_size, maxlen=window_size)
 
     # 3. Thiết lập khung hình đồ thị
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8))
@@ -45,6 +53,8 @@ def monitor_max30102_signal(port, baud_rate=115200, window_size=250):
     ax1.set_ylabel('Amplitude (Red)')
     ax1.legend(loc='upper right')
     ax1.grid(True, linestyle=':', alpha=0.6)
+    # Title của ax1 sẽ dùng để hiển thị kết quả BPM/SpO2
+    title_text = ax1.set_title("Waiting for data...", fontsize=14, color='blue', fontweight='bold')
 
     # Biểu đồ IR
     line_ir, = ax2.plot(ir_data, color='#448AFF', linewidth=1.5, label='IR')
@@ -52,8 +62,13 @@ def monitor_max30102_signal(port, baud_rate=115200, window_size=250):
     ax2.legend(loc='upper right')
     ax2.grid(True, linestyle=':', alpha=0.6)
 
+    # Biến lưu số frame
+    frame_count = 0
+
     # 4. Hàm cập nhật (Chạy bên trong animation)
     def update(frame):
+        nonlocal frame_count
+
         # ĐỌC HẾT BUFFER ĐỂ TRÁNH LAG (Anti-Lag Logic)
         while ser.in_waiting > 0:
             try:
@@ -65,13 +80,17 @@ def monitor_max30102_signal(port, baud_rate=115200, window_size=250):
 
                 parts = line.split(',')
                 if len(parts) == 2:
-                    # Chuyển đổi sang số thực
-                    r_val = float(parts[0])
-                    i_val = float(parts[1])
+                    # Chuyển đổi sang số thực (đã sửa lại để red và ir không bị đảo ngược với nhau)
+                    r_val = float(parts[1])
+                    i_val = float(parts[0])
 
                     # Lọc tín hiệu
                     filtered_red = bandpassFilterRED.filter(r_val)
                     filtered_ir = bandpassFilterIR.filter(i_val)
+
+                    # Thêm tín hiệu thô vào deque
+                    raw_red_data.append(r_val)
+                    raw_ir_data.append(i_val)
 
                     # Thêm vào hàng đợi tín hiệu sạch đã đảo ngược
                     red_data.append(-filtered_red)
@@ -92,7 +111,28 @@ def monitor_max30102_signal(port, baud_rate=115200, window_size=250):
             ax2.autoscale_view()
         except:
             pass  # Tránh lỗi khi dữ liệu rỗng ban đầu
-
+        
+        #Tính toán BPM và SpO2
+        frame_count += 1
+        if frame_count % 10 == 0:
+            # Truyền dữ liệu THÔ vào bộ phân tích
+            # Lưu ý: Cần list/array dữ liệu thô, không phải dữ liệu đã qua bandpass
+            result = analyzer.analyze(red_signal=list(raw_red_data), 
+                                      ir_signal=list(raw_ir_data))
+            
+            if result['status'] == "Success":
+                display_text = f"BPM: {result['bpm']} | SpO2: {result['spo2']}%"
+                title_text.set_text(display_text)
+                
+                # Đổi màu chữ cảnh báo nếu SpO2 thấp
+                if result['spo2'] < 94:
+                    title_text.set_color('red')
+                else:
+                    title_text.set_color('green')
+            else:
+                title_text.set_text("Analyzing...")
+                title_text.set_color('orange')
+        
         return line_red, line_ir
 
     # 5. Chạy Animation
